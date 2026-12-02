@@ -16,7 +16,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 /* ---------- state ---------- */
 function fresh() {
-  return { start: todayISO(), unit: 'kg', rest: 75, voice: true, done: {}, rounds: {}, weights: {}, swaps: {}, layouts: {},
+  return { start: todayISO(), unit: 'kg', rest: 75, voice: true, done: {}, rounds: {}, weights: {}, swaps: {}, layouts: {}, removed: {}, extras: {},
     ladder: { rung: 0, log: [], pending: null }, timer: null };
 }
 function load() {
@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
@@ -161,11 +161,23 @@ function totalProgress() {
   return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 // Supersets. A layout (S.layouts[sessionKey]) lets you reorder and re-pair exercises; ids are the original labels.
-const GROUP_KEYS = ['A', 'B', 'C', 'D', 'E', 'Fin'];
+const GROUP_KEYS = ['A', 'B', 'C', 'D', 'E', 'G', 'H', 'Fin'];
 const baseGroup = id => (id === 'Fin' ? 'Fin' : id[0]);
-const groupName = k => (k === 'Fin' ? 'Finisher' : `Superset ${k}`);
+// Keys G and H show as F and G (F is taken by the finisher's key).
+const groupLetter = k => ({ G: 'F', H: 'G' }[k] || k);
+const groupName = k => (k === 'Fin' ? 'Finisher' : `Superset ${groupLetter(k)}`);
+// A lift session's rows after your removals and additions. Added rows have ids X1, X2…
+function sessRows(sk) {
+  const rm = new Set((S.removed && S.removed[sk]) || []);
+  const base = SESS[sk].ex.filter(e => !rm.has(e[0]));
+  const extra = ((S.extras && S.extras[sk]) || []).filter(x => EX[x.name])
+    .map(x => [x.id, x.name, x.dose, EX[x.name].cue || '', !!EX[x.name].load]);
+  return base.concat(extra);
+}
+const isAdded = id => id[0] === 'X';
 function liftGroups(s, sk, keepEmpty = false) {
-  const byId = Object.fromEntries(s.ex.map(e => [e[0], e]));
+  const rows = sk ? sessRows(sk) : s.ex;
+  const byId = Object.fromEntries(rows.map(e => [e[0], e]));
   const lay = sk && S.layouts && S.layouts[sk];
   const groups = GROUP_KEYS.map(k => ({ k, ex: [] }));
   const used = new Set();
@@ -174,7 +186,7 @@ function liftGroups(s, sk, keepEmpty = false) {
       for (const id of lay[G.k] || []) if (byId[id] && !used.has(id)) { used.add(id); G.ex.push(byId[id]); }
     }
   }
-  for (const e of s.ex) if (!used.has(e[0])) groups.find(G => G.k === baseGroup(e[0])).ex.push(e);
+  for (const e of rows) if (!used.has(e[0])) (groups.find(G => G.k === baseGroup(e[0])) || groups[groups.length - 2]).ex.push(e);
   const out = keepEmpty ? groups : groups.filter(G => G.ex.length);
   out.forEach(G => { G.sets = G.ex.length ? Math.max(...G.ex.map(e => parseInt(e[2], 10) || 1)) : 0; });
   return out;
@@ -215,7 +227,7 @@ let lastEq = 'all';
 // The planned dose for a lift slot, e.g. "4 × 8 / side".
 function slotDose(n, label) {
   const sk = liftSessOf(n);
-  const e = sk && SESS[sk].ex.find(x => x[0] === label);
+  const e = sk && sessRows(sk).find(x => x[0] === label);
   return e ? e[2] : '';
 }
 // A swapped exercise keeps the slot's number of sets but uses its own reps or hold time.
@@ -232,11 +244,34 @@ function swapOption(nm, chip, chipCls, cur, planned, orig) {
     ${i.m ? `<span class="tg"><b>Targets</b>${esc(i.m)}</span>` : ''}${i.ski ? `<span class="tg sk"><b>On skis</b>${esc(i.ski)}</span>` : ''}
   </button></li>`;
 }
+function openAdd(n, sk) {
+  swapCtx = { add: true, n, sk, label: '', orig: null, scope: 'day', mode: 'browse', target: lastTarget, eq: lastEq, sub: 'all' };
+  drawSwap();
+}
+let lastTarget = 'core';
+function addExercise(name) {
+  const { n, sk } = swapCtx;
+  const list = S.extras[sk] = S.extras[sk] || [];
+  let i = 1;
+  while (list.some(x => x.id === `X${i}`)) i++;
+  const id = `X${i}`;
+  // Its own superset after the last one in use (before the finisher); you can re-pair it with Rearrange.
+  const groups = liftGroups(SESS[sk], sk, true);
+  const lay = Object.fromEntries(groups.map(G => [G.k, G.ex.map(e => e[0])]));
+  const main = groups.filter(G => G.k !== 'Fin');
+  const lastUsed = main.reduce((a, G, j) => (G.ex.length ? j : a), -1);
+  const target = main.slice(lastUsed + 1).find(G => !G.ex.length) || main[main.length - 1];
+  lay[target.k].push(id);
+  list.push({ id, name, dose: `${SESS[sk].taper ? 2 : 3} × ${EX[name].dose || '10'}` });
+  S.layouts[sk] = lay;
+  swapCtx = null;
+  save(); closeSheet(); rerender(); savedToast(`Added ${name}`);
+}
 function drawSwap() {
-  const { n, label, orig, scope, mode, target, eq } = swapCtx;
-  const cur = resolveEx(n, label, orig);
-  const days = daysWith(orig);
-  const planned = slotDose(n, label);
+  const { n, label, orig, scope, mode, target, eq, add } = swapCtx;
+  const cur = add ? null : resolveEx(n, label, orig);
+  const days = add || isAdded(label) ? [] : daysWith(orig);
+  const planned = add ? `${SESS[swapCtx.sk].taper ? 2 : 3} × 10` : slotDose(n, label);
   const pressed = (k, v) => `aria-pressed="${swapCtx[k] === v}"`;
   const keepScroll = sheetEl.querySelector('.sheet') ? sheetEl.querySelector('.sheet').scrollTop : 0;
   let list;
@@ -260,8 +295,9 @@ function drawSwap() {
       <ul class="swapl">${matches.map(nm => swapOption(nm, nm === orig ? 'Original' : EX[nm].g[0] === target ? 'Main target' : 'Also works it', nm === orig ? 'lift' : '', cur, planned, orig)).join('')
         || '<li class="small muted">Nothing with that equipment. Try “Any”.</li>'}</ul>`;
   }
-  openSheet(`<h2>Swap ${label}</h2>
-    <p class="small muted">Now doing <b>${esc(cur)}</b> · ${esc(doseFor(planned, cur, orig))}. A swap keeps the number of sets and uses the new exercise’s own reps or hold time.</p>
+  openSheet(`<h2>${add ? 'Add an exercise' : `Swap ${label}`}</h2>
+    <p class="small muted">${add ? `Pick a muscle group, then a specific muscle, then the exercise. It goes in as its own superset of ${SESS[swapCtx.sk].taper ? 2 : 3} rounds.`
+      : `Now doing <b>${esc(cur)}</b> · ${esc(doseFor(planned, cur, orig))}. A swap keeps the number of sets and uses the new exercise’s own reps or hold time.`}</p>
     ${days.length > 1 ? `<div class="q"><p>Apply to</p><div class="seg">
       <button data-act="swapscope" data-v="day" ${pressed('scope', 'day')}>Day ${slotOf(n)} only</button>
       <button data-act="swapscope" data-v="all" ${pressed('scope', 'all')}>Days ${days.map(d => slotOf(d.n)).sort((a, b) => a - b).join(' & ')}</button></div></div>` : ''}
@@ -269,11 +305,12 @@ function drawSwap() {
       <button data-act="swapmode" data-v="quick" ${pressed('mode', 'quick')}>Quick picks</button>
       <button data-act="swapmode" data-v="browse" ${pressed('mode', 'browse')}>By muscle</button></div>` : ''}
     ${list}
-    ${cur !== orig ? `<button class="btn block" style="margin-top:12px" data-act="swappick" data-name="${esc(orig)}">Back to ${esc(orig)}</button>` : ''}
+    ${!add && cur !== orig ? `<button class="btn block" style="margin-top:12px" data-act="swappick" data-name="${esc(orig)}">Back to ${esc(orig)}</button>` : ''}
     <button class="btn block" style="margin-top:8px" data-act="sheetclose">Cancel</button>`);
   if (keepScroll) sheetEl.querySelector('.sheet').scrollTop = keepScroll;
 }
 function pickSwap(name) {
+  if (swapCtx.add) return addExercise(name);
   const { n, label, orig, scope } = swapCtx;
   const g = `all:${orig}`;
   if (scope === 'day') {
@@ -327,7 +364,7 @@ function openReorder(n, sk) {
       const name = resolveEx(n, id, orig);
       items += `<li class="roitem" data-id="${id}">
         <span class="h" aria-hidden="true">≡</span>
-        <span class="nm"><b>${esc(name)}</b><small>${esc(dose)} · originally ${id}</small></span>
+        <span class="nm"><b>${esc(name)}</b><small>${esc(dose)} · ${isAdded(id) ? 'added' : `originally ${id}`}</small></span>
         <button class="romv" data-act="romove" data-d="-1" aria-label="Move ${esc(name)} up">▲</button>
         <button class="romv" data-act="romove" data-d="1" aria-label="Move ${esc(name)} down">▼</button></li>`;
     }
@@ -502,7 +539,7 @@ function liftBody(n, sk) {
     const kind = G.ex.length === 1 ? 'straight sets' : G.ex.length === 3 ? 'tri-set' : '';
     html += `<div class="ss"><div class="ss-head"><b>${groupName(G.k)}</b><span class="tiny muted">${G.sets} rounds${kind ? ` · ${kind}` : ''}${G.k === 'Fin' ? '' : ` · rest ${S.rest} s`}</span></div><ul class="exl">`;
     for (const [pos, [label, orig, dose, origCue, origLoad]] of G.ex.entries()) {
-      const shown = G.k === 'Fin' ? (G.ex.length > 1 ? `F${pos + 1}` : 'Fin') : `${G.k}${pos + 1}`;
+      const shown = G.k === 'Fin' ? (G.ex.length > 1 ? `F${pos + 1}` : 'Fin') : `${groupLetter(G.k)}${pos + 1}`;
       const name = resolveEx(n, label, orig);
       const swapped = name !== orig;
       const cue = swapped ? (EX[name] && EX[name].cue) || '' : origCue;
@@ -525,12 +562,12 @@ function liftBody(n, sk) {
         }
         extra = `<label class="wtl">Weight <input class="wt" inputmode="decimal" placeholder="${ph}" data-act="weight" data-key="${wk}" value="${esc(S.weights[wk] ?? '')}" aria-label="${esc(name)} weight in ${S.unit}"> ${S.unit}${src ? `<span class="tiny muted">${src}</span>` : ''}</label>`;
       }
-      const moved = baseGroup(label) !== G.k || (G.k !== 'Fin' && shown !== label);
-      const notes = [swapped ? `Swapped from ${esc(orig)}` : '', moved ? `Moved from ${label}` : ''].filter(Boolean).join(' · ');
-      if (SWAPS[orig] || (EX[orig] && EX[orig].g)) {
-        extra += `<div class="swaprow"><span class="tiny muted">${notes}</span>
-          <button class="swapbtn" data-act="swap" data-day="${n}" data-label="${label}" data-orig="${esc(orig)}" aria-label="Swap ${esc(name)}">⇄ Swap</button></div>`;
-      } else if (notes) extra += `<div class="swaprow"><span class="tiny muted">${notes}</span></div>`;
+      const moved = !isAdded(label) && (baseGroup(label) !== G.k || (G.k !== 'Fin' && shown !== label));
+      const notes = [isAdded(label) ? 'Added by you' : '', swapped ? `Swapped from ${esc(orig)}` : '', moved ? `Moved from ${label}` : ''].filter(Boolean).join(' · ');
+      const canSwap = SWAPS[orig] || (EX[orig] && EX[orig].g);
+      extra += `<div class="swaprow"><span class="tiny muted">${notes}</span><span class="row" style="gap:6px">
+        ${canSwap ? `<button class="swapbtn" data-act="swap" data-day="${n}" data-label="${label}" data-orig="${esc(orig)}" aria-label="Swap ${esc(name)}">⇄ Swap</button>` : ''}
+        <button class="swapbtn rm" data-act="exremove" data-sess="${sk}" data-id="${label}" aria-label="Remove ${esc(name)}">✕</button></span></div>`;
       html += exRow(name, doseFor(dose, name, orig), cue, shown, extra);
     }
     html += `</ul><div class="rounds" role="group" aria-label="${G.k} rounds">`;
@@ -540,6 +577,10 @@ function liftBody(n, sk) {
     }
     html += `<span class="tiny muted">Tap when a round is done</span></div></div>`;
   }
+  const rm = (S.removed[sk] || []).map(id => SESS[sk].ex.find(e => e[0] === id)).filter(Boolean);
+  html += `<div class="addrow"><button class="btn block" data-act="exadd" data-day="${n}" data-sess="${sk}">＋ Add an exercise</button>
+    <p class="tiny muted" style="margin-top:6px">Adds and removals change this day only. Pair new exercises up with ↕ Rearrange.</p>
+    ${rm.length ? `<p class="small" style="margin-top:8px"><b>Removed:</b> ${rm.map(e => `${esc(resolveEx(n, e[0], e[1]))} <button class="linkbtn" data-act="exrestore" data-sess="${sk}" data-id="${e[0]}">restore</button>`).join(' · ')}</p>` : ''}</div>`;
   html += `<ul class="cues">${FORM_CUES.map(c => `<li>${c}</li>`).join('')}</ul>`;
   return html;
 }
@@ -1020,7 +1061,19 @@ document.addEventListener('click', e => {
     case 'swap': openSwap(+t.dataset.day, t.dataset.label, t.dataset.orig); break;
     case 'swapscope': swapCtx.scope = t.dataset.v; drawSwap(); break;
     case 'swapmode': swapCtx.mode = t.dataset.v; drawSwap(); break;
-    case 'swaptarget': swapCtx.target = t.dataset.v; swapCtx.sub = 'all'; drawSwap(); break;
+    case 'exadd': openAdd(+t.dataset.day, t.dataset.sess); break;
+    case 'exremove': {
+      const sk = t.dataset.sess, id = t.dataset.id;
+      if (isAdded(id)) S.extras[sk] = (S.extras[sk] || []).filter(x => x.id !== id);
+      else S.removed[sk] = [...new Set([...(S.removed[sk] || []), id])];
+      save(); rerender(); savedToast('Removed'); break;
+    }
+    case 'exrestore': {
+      const sk = t.dataset.sess;
+      S.removed[sk] = (S.removed[sk] || []).filter(x => x !== t.dataset.id);
+      save(); rerender(); savedToast('Restored'); break;
+    }
+    case 'swaptarget': lastTarget = t.dataset.v; swapCtx.target = t.dataset.v; swapCtx.sub = 'all'; drawSwap(); break;
     case 'swapsub': swapCtx.sub = t.dataset.v; drawSwap(); break;
     case 'swapeq': swapCtx.eq = lastEq = t.dataset.v; drawSwap(); break;
     case 'swappick': pickSwap(t.dataset.name); break;
