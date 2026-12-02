@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '12';
+const APP_VERSION = '13';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
@@ -244,10 +244,16 @@ function drawSwap() {
     list = `<p class="small muted" style="margin-top:12px">Close matches for <b>${esc(orig)}</b>: same muscles, same job.</p>
       <ul class="swapl">${[[orig, 'Original'], ...SWAPS[orig]].map(([nm, why]) => swapOption(nm, why, nm === orig ? 'lift' : '', cur, planned, orig)).join('')}</ul>`;
   } else {
-    const matches = LIB.filter(nm => EX[nm].g.includes(target) && (eq === 'all' || EX[nm].eq === eq))
+    const inGroup = LIB.filter(nm => EX[nm].g.includes(target));
+    const subs = (GROUP_SUBS[target] || []).map(k => [k, inGroup.filter(nm => EX[nm].s.includes(k)).length]).filter(([, c]) => c);
+    const sub = subs.some(([k]) => k === swapCtx.sub) ? swapCtx.sub : 'all';
+    const matches = inGroup.filter(nm => (sub === 'all' || EX[nm].s.includes(sub)) && (eq === 'all' || EX[nm].eq === eq))
       .sort((a, b) => (EX[a].g[0] !== target) - (EX[b].g[0] !== target) || a.localeCompare(b));
-    list = `<p class="tiny muted chiphead">Muscle group</p>
+    const subPressed = k => `aria-pressed="${sub === k}"`;
+    list = `<p class="tiny muted chiphead">1 · Muscle group</p>
       <div class="chips">${TARGETS.map(([k, t]) => `<button data-act="swaptarget" data-v="${k}" ${pressed('target', k)}>${t}</button>`).join('')}</div>
+      ${subs.length > 1 ? `<p class="tiny muted chiphead">2 · ${target === 'power' || target === 'hold' ? 'Focus' : 'Specific muscle'}</p>
+      <div class="chips">${[['all', inGroup.length], ...subs].map(([k, c]) => `<button data-act="swapsub" data-v="${k}" ${subPressed(k)}>${k === 'all' ? 'All' : SUBS[k]} <span class="ct">${c}</span></button>`).join('')}</div>` : ''}
       <p class="tiny muted chiphead">Equipment</p>
       <div class="chips">${[['all', 'Any'], ...Object.entries(EQUIP)].map(([k, t]) => `<button data-act="swapeq" data-v="${k}" ${pressed('eq', k)}>${t}</button>`).join('')}</div>
       <p class="small muted" style="margin-top:12px">${matches.length} option${matches.length === 1 ? '' : 's'}. Main target first.</p>
@@ -1014,7 +1020,8 @@ document.addEventListener('click', e => {
     case 'swap': openSwap(+t.dataset.day, t.dataset.label, t.dataset.orig); break;
     case 'swapscope': swapCtx.scope = t.dataset.v; drawSwap(); break;
     case 'swapmode': swapCtx.mode = t.dataset.v; drawSwap(); break;
-    case 'swaptarget': swapCtx.target = t.dataset.v; drawSwap(); break;
+    case 'swaptarget': swapCtx.target = t.dataset.v; swapCtx.sub = 'all'; drawSwap(); break;
+    case 'swapsub': swapCtx.sub = t.dataset.v; drawSwap(); break;
     case 'swapeq': swapCtx.eq = lastEq = t.dataset.v; drawSwap(); break;
     case 'swappick': pickSwap(t.dataset.name); break;
     case 'ci': checkin[t.dataset.k] = t.dataset.v === 'true'; drawCheckin(); break;

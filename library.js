@@ -352,6 +352,24 @@ Object.assign(TAGS, {
   'Side plank with hip abduction': 'abduct core pilates | bw | 8 / side',
 });
 
+// Hip rotator work (added with the specific-muscle picker).
+Object.assign(EX, {
+  'Fire hydrant': { m: 'Gluteus medius, deep hip rotators', ski: 'Hip control in rotation and out to the side, so the knee doesn’t take the twist.', cue: 'On all fours, lift one bent knee out to the side without shifting the hips.' },
+  '90/90 hip lift-off': { m: 'Deep hip rotators, hip flexors', ski: 'Active hip rotation range, which lets you steer the skis from the hip.', cue: 'Sit in a 90/90 position, lean slightly forward and lift the back knee and foot a few centimetres.' },
+  'Hip airplane': { m: 'Deep hip rotators, gluteus medius, balance', ski: 'Rotating the pelvis over a planted leg, which is exactly how the hips steer over the outside ski.', cue: 'Hinge on one leg, hold a support if needed, open the hips to the side and close them back.' },
+  'Banded seated hip external rotation': { m: 'Deep hip rotators', ski: 'Strength in the small hip rotators that protect the knee from twisting.', cue: 'Sit on a bench, band around the ankle, rotate the foot inward so the thigh turns out.' },
+});
+EX['Clamshell'].cue = 'Lie on your side, heels together, open the top knee without the pelvis rolling back.';
+EX['Side-lying leg circles'].cue = 'Lie on your side, top leg at hip height, draw small circles each way.';
+Object.assign(TAGS, {
+  'Fire hydrant': 'abduct glutes pilates | bw | 12 / side',
+  '90/90 hip lift-off': 'glutes abduct | bw | 6 / side',
+  'Hip airplane': 'balance glutes abduct | bw | 5 / side',
+  'Banded seated hip external rotation': 'glutes abduct | band | 12 / side',
+  'Clamshell': 'abduct glutes pilates | band | 15 / side',
+  'Side-lying leg circles': 'abduct pilates | bw | 10 each way / side',
+});
+
 for (const [name, spec] of Object.entries(TAGS)) {
   const e = EX[name];
   if (!e) { console.warn('TAGS: no EX entry for', name); continue; }
@@ -378,3 +396,72 @@ for (const s of Object.values(SESS)) {
 }
 EX['Single-leg RDL'].cue = EX['Single-leg RDL'].cue || 'Hips square, long spine, feel the hamstring and glute.';
 EX['Copenhagen plank'].cue = EX['Copenhagen plank'].cue || 'Top leg on a bench, lift the hips into a side plank, bottom leg hanging free.';
+
+/* ---------- Specific muscles ---------- */
+// The second layer of the picker: group → specific muscle → exercise.
+const SUBS = {
+  quadall: 'Whole quad', vmo: 'VMO (inner quad)', rf: 'Rectus femoris',
+  gmax: 'Gluteus maximus', gmed: 'Gluteus medius', rotators: 'Deep hip rotators',
+  hamhip: 'Hamstrings at the hip (hinges)', hamknee: 'Hamstrings at the knee (curls)',
+  addlong: 'Adductor longus & groin', addmag: 'Adductor magnus',
+  calves: 'Calves & Achilles', tib: 'Tibialis (shins)', foot: 'Ankle & foot stabilisers',
+  tva: 'Transverse abdominis (deep core)', rectus: 'Rectus abdominis', obliques: 'Obliques',
+  hipflex: 'Hip flexors', erectors: 'Back extensors', ql: 'Quadratus lumborum',
+  lats: 'Lats', midback: 'Mid-back & traps', reardelt: 'Rear delts & rotator cuff',
+  frontdelt: 'Front delts', sidedelt: 'Side delts', chest: 'Chest', triceps: 'Triceps',
+  vertical: 'Jumping & landing', lateral: 'Side to side', oneleg: 'One-leg landing', rotational: 'Rotational',
+  twoleg: 'Two legs', single: 'One leg',
+};
+const GROUP_SUBS = {
+  quads: ['vmo', 'rf'],
+  glutes: ['gmax', 'gmed', 'rotators'],
+  hams: ['hamhip', 'hamknee'],
+  adduct: ['addlong', 'addmag'],
+  abduct: ['gmed', 'rotators'],
+  power: ['vertical', 'lateral', 'oneleg', 'rotational'],
+  balance: ['foot', 'calves', 'tib', 'gmed'],
+  hold: ['twoleg', 'single'],
+  core: ['tva', 'rectus', 'obliques', 'hipflex', 'erectors', 'ql'],
+  pilates: ['tva', 'rectus', 'obliques', 'hipflex', 'erectors', 'gmax', 'gmed'],
+  back: ['lats', 'midback', 'reardelt', 'erectors'],
+  push: ['frontdelt', 'sidedelt', 'reardelt', 'chest', 'triceps'],
+};
+// Read the specific muscles from each exercise's "Targets" text, plus a few rules by name.
+const SUB_RULES = [
+  ['quadall', /\bquads?\b/i], ['vmo', /VMO|inner quad/i],
+  ['gmax', /\bglutes\b|maximus/i], ['gmed', /medius|outer hip|side-hip/i], ['rotators', /hip rotators|piriformis/i],
+  ['calves', /calves|calf|achilles/i], ['tib', /tibialis|shin muscles/i], ['foot', /ankle|foot/i],
+  ['tva', /\bcore\b|deep abdominals|transverse|anti-rotation/i], ['rectus', /(?<!deep )abdominals|rectus abdominis/i],
+  ['obliques', /obliques|anti-rotation|rotation\)/i], ['hipflex', /hip flexors/i],
+  ['erectors', /back extensors|lower back|spinal/i], ['ql', /quadratus/i],
+  ['lats', /\blats\b/i], ['midback', /mid-back|mid traps|upper back|lower traps|rhomboid/i],
+  ['reardelt', /rear delt|rear shoulder|rotator cuff/i],
+  ['frontdelt', /\bshoulders?\b|front delt/i], ['sidedelt', /side delts/i], ['chest', /chest/i], ['triceps', /triceps/i],
+];
+const RF_NAMES = /leg extension|reverse sled drag|bulgarian|front-foot-elevated|walking lunge|split jump|reverse lunge/i;
+const VMO_NAMES = /leg extension|heel-elevated|step-down|spanish squat|lateral step-up|reverse sled drag|front-foot-elevated|skater squat|box squat|wall sit|ski-stance/i;
+for (const n of LIB) {
+  const e = EX[n], text = e.m, s = new Set();
+  for (const [k, re] of SUB_RULES) if (re.test(text)) s.add(k);
+  if (RF_NAMES.test(n) && e.g.includes('quads')) s.add('rf');
+  if (/hamstring/i.test(text)) s.add(/curl|nordic|leg pull back/i.test(n) ? 'hamknee' : 'hamhip');
+  if (/adductor|inner thigh/i.test(text)) s.add(/copenhagen|squeeze|adduction|adductor (machine|lift)|skater|slide board|ski tuck|ball/i.test(n) ? 'addlong' : 'addmag');
+  if (e.g.includes('power')) {
+    if (/lateral|skater|slide board|ski hops|line hop|hurdle/i.test(n)) s.add('lateral');
+    if (/rotational|woodchop/i.test(n)) s.add('rotational');
+    if (/single-leg|bound|skater/i.test(n)) s.add('oneleg');
+    if (!/rotational|woodchop|lateral|line hop|hurdle|ski hops|slide board/i.test(n)) s.add('vertical');
+  }
+  if (e.g.includes('hold')) s.add(/single-leg|split|lateral|side-to-side|walking lunge/i.test(n) ? 'single' : 'twoleg');
+  if (VMO_NAMES.test(n) && e.g.includes('quads')) s.add('vmo');
+  if (/good morning|swan|swimming|bird dog|romanian|deadlift|bent-over|rdl/i.test(n)) s.add('erectors');
+  if (/side plank|suitcase|copenhagen/i.test(n)) s.add('ql');
+  if (/clamshell|leg circles|kneeling side kick|90\/90|airplane|hip external/i.test(n)) s.add('rotators');
+  // One-leg lower-body work always loads the standing hip's glute medius.
+  if (e.g.includes('glutes') && /single-leg|split squat|step-up|lunge|skater|b-stance|step-down|box squat/i.test(n)) s.add('gmed');
+  if (e.g.includes('abduct') && !s.has('gmed') && !s.has('rotators')) s.add('gmed');
+  // A one-leg balance move always works the standing hip's glute medius.
+  if (e.g.includes('balance') && /single-leg|one leg|standing|y-balance/i.test(n + text)) s.add('gmed');
+  if (e.g.includes('balance') && !['foot', 'calves', 'tib', 'gmed'].some(k => s.has(k))) s.add('foot');
+  e.s = [...s];
+}

@@ -274,3 +274,4 @@ details[open] > summary::after { content: "Hide the session"; font-size: 15px; }
 .chips button { min-height: 36px; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--soft); color: var(--ink); font-weight: 600; font-size: 14px; }
 .chips button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .swapopt .dose { display: block; margin-top: 4px; }
+.chips .ct { font-weight: 500; opacity: .6; margin-left: 2px; }
