@@ -12,6 +12,7 @@ const TARGETS = [
   ['balance', 'Balance & ankles'],
   ['hold', 'Leg endurance'],
   ['core', 'Core'],
+  ['pilates', 'Pilates & control'],
   ['back', 'Back & pulling'],
   ['push', 'Shoulders & pushing'],
 ];
@@ -247,6 +248,110 @@ const TAGS = {
   'Turkish get-up': 'push core balance | db | 2 / side',
 };
 
+// Pilates-style core control and less common stability moves.
+Object.assign(EX, {
+  'Bear plank step-out to push-up': { m: 'Deep core, shoulders, chest, hip flexors', ski: 'Holding a braced trunk while the legs move in and out, then pressing, like recovering from a fall without losing your centre.', cue: 'Bear position, knees 2–3 cm off the floor. Step one foot back, then the other, into a plank, do a push-up, step back into the bear. Hips stay still.' },
+  'Bear plank hold': { m: 'Deep abdominals, shoulders, quads', ski: 'Quiet, braced core in a bent-knee position, the ski stance turned upside down.', cue: 'Hands under shoulders, knees under hips, lift the knees 2–3 cm and breathe without the back moving.' },
+  'Bear plank shoulder tap': { m: 'Deep core, obliques, shoulders', ski: 'Resisting rotation while weight shifts, like moving from ski to ski.', cue: 'Bear position, knees hovering. Tap one shoulder at a time without the hips rocking.' },
+  'Single-leg bear hold': { m: 'Deep core, obliques, glutes', ski: 'Anti-rotation on three points of contact, so the trunk stays square when one leg is light.', cue: 'Bear position, knees hovering, slide one foot back and lift it a few centimetres, hold, switch.' },
+  'Lateral bear crawl': { m: 'Core, shoulders, quads, outer hip', ski: 'Moving sideways with a stable trunk, the coordination of an edge change.', cue: 'Knees hovering, step the hand and foot on the same side out together, small steps, back flat.' },
+  'Crab reach': { m: 'Glutes, mid-back, shoulders, obliques', ski: 'Hip drive plus upper-body rotation, opening the front of the hips after a forward stance.', cue: 'Seated, hands behind you. Drive the hips up and reach one arm over and behind, then sit back down.' },
+  'Plank ski hops': { m: 'Core, shoulders, obliques, hip flexors', ski: 'Feet moving side to side under a stable trunk, like linked turns.', cue: 'High plank. Hop both feet to the right, then to the left, landing softly. Shoulders stay over the hands.' },
+  'Body saw': { m: 'Deep abdominals, shoulders, lats', ski: 'Resisting the lower back arching as the load moves forward and back.', cue: 'Forearm plank with feet on sliders. Rock the body back a few centimetres and return.' },
+  'Plank to pike on sliders': { m: 'Lower abdominals, shoulders, hip flexors', ski: 'Lifting the hips with control from a braced plank.', cue: 'High plank, feet on sliders. Pull the feet in and lift the hips into a pike, then slide back out.' },
+  'Slow slider mountain climber': { m: 'Deep core, hip flexors, shoulders', ski: 'Legs moving one at a time under a still trunk, like absorbing uneven snow.', cue: 'High plank with feet on sliders. Slide one knee in slowly, back out, switch.' },
+  'Side plank reach-through': { m: 'Obliques, shoulders, upper back', ski: 'Side strength plus rotation, close to a pole plant through a turn.', cue: 'Side plank. Reach the top arm under the body, then open back up to the ceiling.' },
+  'Hollow rock': { m: 'Deep abdominals, hip flexors', ski: 'Total-body tension you can hold while moving.', cue: 'In a hollow hold, rock gently from shoulders to hips without losing the shape.' },
+  'Dead bug with ball squeeze': { m: 'Deep abdominals, obliques', ski: 'Cross-body core tension that keeps the trunk solid while limbs move.', cue: 'Press a ball between one hand and the opposite knee, then lower the other arm and leg slowly.' },
+  'Bridge with ball squeeze': { m: 'Glutes, hamstrings, adductors', ski: 'Glutes and inner thighs working together, which keeps the knees from splaying apart on skis.', cue: 'Ball or pillow between the knees, squeeze and roll up into a bridge one vertebra at a time.' },
+  'Kneeling side kick': { m: 'Glute medius, obliques, shoulder', ski: 'Side-hip control with the trunk braced, like holding an edge.', cue: 'Kneel on one knee, hand under the shoulder, top leg straight at hip height. Swing it forward and back, hips still.' },
+  'Leg pull back': { m: 'Glutes, hamstrings, shoulders, core', ski: 'Strength at the back of the body, the counterweight to a forward stance.', cue: 'Reverse plank on straight arms, hips high. Lift one leg without the hips dropping.' },
+  'Double-leg stretch': { m: 'Deep abdominals', ski: 'Core control as the arms and legs reach away from the centre.', cue: 'Head up, hug the knees, then reach arms overhead and legs long, circle back in.' },
+  'Scissors': { m: 'Deep abdominals, hamstrings', ski: 'Alternating legs with a still pelvis, like independent leg action.', cue: 'Head up, legs long, switch legs with two pulses, low back steady.' },
+  'Corkscrew': { m: 'Obliques, deep abdominals', ski: 'Controlled rotation through the pelvis while the shoulders stay planted.', cue: 'Legs up together, circle them to one side, down and around, small circles.' },
+  'Single-leg teaser': { m: 'Deep core, hip flexors, balance', ski: 'Balancing on your centre, the same skill as staying stacked over your skis.', cue: 'One leg extended at 45°, roll up to reach for it, roll down slowly.' },
+  'Swan prep': { m: 'Back extensors, glutes, shoulders', ski: 'Strength to stay tall and resist being pitched forward.', cue: 'Face down, hands by the shoulders. Lift the chest with the back, not the arms.' },
+  'Standing leg circles': { m: 'Standing-leg ankle and hip stabilisers, glute medius', ski: 'One-leg balance while the other leg moves, like steering one ski.', cue: 'Stand on one leg, draw slow circles with the other in front, to the side and behind.' },
+  'Bird dog row': { m: 'Lats, mid-back, deep core, glutes', ski: 'Pulling while balancing on one knee and one hand, the trunk staying square.', cue: 'One hand and opposite knee on a bench, other leg reaching back, row a dumbbell.' },
+  'Side plank row': { m: 'Obliques, lats, shoulder', ski: 'Side core strength holding firm while you pull.', cue: 'Forearm side plank facing a cable or band, row with the top arm without the hips dropping.' },
+  'Stability ball knee tuck': { m: 'Lower abdominals, shoulders, hip flexors', ski: 'Drawing the knees up under a braced trunk, the motion of absorbing a bump.', cue: 'Shins on the ball in a plank, roll the knees to the chest and back out.' },
+  'Kettlebell halo': { m: 'Shoulders, upper back, core', ski: 'Shoulder mobility and a braced trunk while weight moves around you.', cue: 'Hold a light bell by the horns, circle it around your head, ribs down.' },
+
+  // Less common leg and ski-specific moves
+  'Slide board skaters': { m: 'Glutes, adductors, outer hip, quads', ski: 'The closest gym copy of linked turns: push off, glide, absorb.', cue: 'Low stance, push off one wall, glide across, catch on the outside leg.' },
+  'Single-leg RDL to knee drive': { m: 'Hamstrings, glutes, hip flexors, balance', ski: 'Hinge, then drive back up on one leg, like recovering stance after a jolt.', cue: 'Hinge forward on one leg, then stand and drive the back knee up to hip height, hold 1 s.' },
+  'Reverse lunge with rotation': { m: 'Quads, glutes, obliques', ski: 'Legs stable while the trunk turns over them, like a pole plant.', cue: 'Reverse lunge holding a light weight, rotate toward the front leg at the bottom.' },
+  'Lateral sled drag': { m: 'Outer hip, adductors, quads', ski: 'Side-to-side leg drive with no impact, close to pushing against an edge.', cue: 'Side-on to the sled, half squat, cross-over or side steps, stay low.' },
+  'Curtsy lunge to balance': { m: 'Glute medius, quads, balance', ski: 'Loading across the body, then finishing balanced on one leg.', cue: 'Curtsy lunge, then drive up to standing on the front leg and hold 1 s.' },
+});
+
+// Moves already in the morning and evening sessions, given a cue so they can be swapped into a lift.
+const MAT_CUES = {
+  'The Hundred': 'Head up, legs at 45° or tabletop, pump the arms for 100 counts.',
+  'Swimming': 'Face down, lift opposite arm and leg, flutter quickly with a long spine.',
+  'Teaser prep': 'Knees bent, roll up to balance on the tailbone, arms reaching forward.',
+  'Single-leg stretch + criss-cross': 'Head up, switch legs, then add a twist toward the bent knee.',
+  'Leg pull front': 'High plank, lift one leg without the hips moving.',
+  'Side plank star': 'Side plank, lift the top leg and arm.',
+  'Shoulder bridge, single leg': 'Bridge up, extend one leg, lower it slowly and lift.',
+  'Roll-up': 'Arms overhead, roll up one vertebra at a time, roll down slowly.',
+  'Single-leg pelvic curl': 'One foot down, peel up through the spine, keep the hips level.',
+  'Bridge march': 'Bridge up, lift one foot at a time, hips stay level.',
+  'Imprint toe taps': 'Tabletop legs, low back gently pressed down, tap one toe at a time.',
+  'Side-lying series': 'Lying on your side, front and back kicks, lifts and circles.',
+};
+for (const [n, c] of Object.entries(MAT_CUES)) if (EX[n]) EX[n].cue = c;
+
+Object.assign(TAGS, {
+  'Bear plank step-out to push-up': 'core pilates push | bw | 6',
+  'Bear plank hold': 'core pilates | bw | 30 s',
+  'Bear plank shoulder tap': 'core pilates | bw | 8 / side',
+  'Single-leg bear hold': 'core pilates glutes | bw | 15 s / side',
+  'Lateral bear crawl': 'core pilates abduct | bw | 5 steps each way',
+  'Crab reach': 'glutes pilates core | bw | 6 / side',
+  'Plank ski hops': 'core power | bw | 20 s',
+  'Body saw': 'core pilates | bw | 8',
+  'Plank to pike on sliders': 'core pilates | bw | 8',
+  'Slow slider mountain climber': 'core pilates | bw | 6 / side',
+  'Side plank reach-through': 'core pilates | bw | 8 / side',
+  'Hollow rock': 'core pilates | bw | 20 s',
+  'Dead bug with ball squeeze': 'core pilates | bw | 8 / side',
+  'Bridge with ball squeeze': 'glutes adduct pilates | bw | 12',
+  'Kneeling side kick': 'abduct pilates core | bw | 10 / side',
+  'Leg pull back': 'hams pilates glutes | bw | 6 / side',
+  'Double-leg stretch': 'pilates core | bw | 10',
+  'Scissors': 'pilates core | bw | 10 / side',
+  'Corkscrew': 'pilates core | bw | 5 each way',
+  'Single-leg teaser': 'pilates core balance | bw | 5 / side',
+  'Swan prep': 'back pilates | bw | 8',
+  'Standing leg circles': 'balance pilates abduct | bw | 5 each way / side',
+  'Bird dog row': 'back core | db | 10 / side',
+  'Side plank row': 'core back | mc | 8 / side',
+  'Stability ball knee tuck': 'core pilates | bw | 10',
+  'Kettlebell halo': 'push core | db | 5 each way',
+  'Slide board skaters': 'abduct adduct power | mc | 30 s',
+  'Single-leg RDL to knee drive': 'hams balance glutes | db | 8 / side',
+  'Reverse lunge with rotation': 'quads core | db | 8 / side',
+  'Lateral sled drag': 'abduct adduct quads | mc | 20 m each way',
+  'Curtsy lunge to balance': 'abduct balance quads | bw | 8 / side',
+  'The Hundred': 'pilates core | bw | 100 counts',
+  'Swimming': 'back pilates glutes | bw | 30 s',
+  'Teaser prep': 'pilates core | bw | 6',
+  'Single-leg stretch + criss-cross': 'pilates core | bw | 10 / side',
+  'Leg pull front': 'pilates core push | bw | 6 / side',
+  'Side plank star': 'pilates core abduct | bw | 15 s / side',
+  'Shoulder bridge, single leg': 'glutes pilates hams | bw | 6 / side',
+  'Roll-up': 'pilates core | bw | 8',
+  'Single-leg pelvic curl': 'glutes pilates | bw | 8 / side',
+  'Bridge march': 'glutes pilates core | bw | 20 steps',
+  'Imprint toe taps': 'pilates core | bw | 10 / side',
+  'Side-lying series': 'abduct pilates | bw | 10 each / side',
+  'Dead bug': 'core pilates | bw | 8 / side',
+  'Bird dog': 'core pilates glutes | bw | 8 / side',
+  'Hollow hold': 'core pilates | bw | 30 s',
+  'Side plank with hip abduction': 'abduct core pilates | bw | 8 / side',
+});
+
 for (const [name, spec] of Object.entries(TAGS)) {
   const e = EX[name];
   if (!e) { console.warn('TAGS: no EX entry for', name); continue; }
@@ -258,3 +363,18 @@ for (const [name, spec] of Object.entries(TAGS)) {
 }
 // Every exercise you can pick when browsing, by name.
 const LIB = Object.keys(TAGS).filter(n => EX[n]);
+
+// Pilates-style options in the quick picks for the core and inner-thigh slots.
+for (const k of ['Pallof press', 'Pallof press with a step out']) {
+  SWAPS[k].push(['Bear plank step-out to push-up', 'Pilates-style'], ['Bear plank shoulder tap', 'Pilates-style']);
+}
+for (const k of ['Copenhagen plank, short lever', 'Copenhagen plank']) SWAPS[k].push(['Bridge with ball squeeze', 'Pilates-style']);
+SWAPS['Single-leg stand + cable chop'].push(['Standing leg circles', 'Pilates-style']);
+
+// Plan exercises picked into another slot borrow their cue from the plan.
+for (const s of Object.values(SESS)) {
+  if (!s.lift) continue;
+  for (const [, name, , cue] of s.ex) if (EX[name] && !EX[name].cue && cue) EX[name].cue = cue;
+}
+EX['Single-leg RDL'].cue = EX['Single-leg RDL'].cue || 'Hips square, long spine, feel the hamstring and glute.';
+EX['Copenhagen plank'].cue = EX['Copenhagen plank'].cue || 'Top leg on a bench, lift the hips into a side plank, bottom leg hanging free.';

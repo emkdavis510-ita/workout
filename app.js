@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
