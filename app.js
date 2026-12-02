@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '10';
+const APP_VERSION = '11';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
@@ -512,7 +512,12 @@ function liftBody(n, sk) {
           const pw = same ? parseFloat(S.weights[weightKey(prev, label, prevName, prevOrig)]) : NaN;
           if (!isNaN(pw)) ph = s.taper ? `~${Math.round(pw * 0.8 * 2) / 2}` : `${pw}`;
         }
-        extra = `<label class="wtl">Weight <input class="wt" inputmode="decimal" placeholder="${ph}" data-act="weight" data-key="${wk}" value="${esc(S.weights[wk] ?? '')}" aria-label="${esc(name)} weight in ${S.unit}"> ${S.unit}${ph ? `<span class="tiny muted">${s.taper ? '80% of' : 'last week:'} Day ${slotOf(prev)}</span>` : ''}</label>`;
+        let src = ph ? `${s.taper ? '80% of' : 'last week:'} Day ${slotOf(prev)}` : '';
+        if (!ph) {
+          const hw = hintFor(name);
+          if (hw !== null) { ph = s.taper ? `~${Math.round(hw * 0.8 * 2) / 2}` : `${hw}`; src = s.taper ? '80% of last block' : 'last block'; }
+        }
+        extra = `<label class="wtl">Weight <input class="wt" inputmode="decimal" placeholder="${ph}" data-act="weight" data-key="${wk}" value="${esc(S.weights[wk] ?? '')}" aria-label="${esc(name)} weight in ${S.unit}"> ${S.unit}${src ? `<span class="tiny muted">${src}</span>` : ''}</label>`;
       }
       const moved = baseGroup(label) !== G.k || (G.k !== 'Fin' && shown !== label);
       const notes = [swapped ? `Swapped from ${esc(orig)}` : '', moved ? `Moved from ${label}` : ''].filter(Boolean).join(' · ');
@@ -897,6 +902,32 @@ function storageStatus() {
 }
 let storagePersisted = null;
 try { navigator.storage && navigator.storage.persisted && navigator.storage.persisted().then(v => { storagePersisted = v; }); } catch (e) { /* ignore */ }
+/* ---------- weight hints from a previous block ---------- */
+// "Single-leg RDL, opposite hand" and "Single-leg RDL" share a hint.
+const hintName = name => name.split(',')[0].trim().toLowerCase();
+// Turn an old backup into { exercise: weight }, using the heaviest weight logged for each exercise.
+function hintsFrom(data) {
+  const w = {};
+  for (const [k, v] of Object.entries(data.weights || {})) {
+    const m = k.match(/^(\d+):([^~]+)(?:~(.+))?$/);
+    const val = parseFloat(v);
+    if (!m || isNaN(val)) continue;
+    const name = m[3] || origAt(+m[1], m[2]);
+    if (!name) continue;
+    const h = hintName(name);
+    w[h] = Math.max(w[h] || 0, val);
+  }
+  return { from: data.start || todayISO(), unit: data.unit || 'kg', w };
+}
+function hintFor(name) {
+  if (!S.hints) return null;
+  const v = S.hints.w[hintName(name)];
+  if (v === undefined) return null;
+  if (S.hints.unit === S.unit) return v;
+  const conv = S.unit === 'lb' ? v * 2.2046 : v / 2.2046;
+  return Math.round(conv * 2) / 2;
+}
+
 function openSettings() {
   openSheet(`<h2>Settings</h2>
     ${storageStatus()}
@@ -906,6 +937,8 @@ function openSettings() {
     <label class="field"><span>Spoken run/walk cues</span><input type="checkbox" data-set="voice" ${S.voice ? 'checked' : ''} style="width:22px;height:22px"></label>
     <div class="field"><span>Back up progress</span><button class="btn" data-act="export">Export</button></div>
     <label class="field"><span>Restore from backup</span><input type="file" accept="application/json" data-act="import" style="max-width:180px"></label>
+    <label class="field"><span>Weight hints from an old backup${S.hints ? `<br><span class="tiny muted">${Object.keys(S.hints.w).length} exercises loaded (block from ${fmtDate(S.hints.from)})</span>` : ''}</span><input type="file" accept="application/json" data-act="importhints" style="max-width:180px"></label>
+    ${S.hints ? '<div class="field"><span>Remove weight hints</span><button class="btn" data-act="clearhints">Remove</button></div>' : ''}
     <div class="field" style="border:0"><span>Clear everything</span><button class="btn" data-act="reset" style="color:var(--red)">Reset</button></div>
     <button class="btn primary block" style="margin-top:8px" data-act="sheetclose">Done</button>`);
 }
@@ -1011,8 +1044,9 @@ document.addEventListener('click', e => {
       break;
     }
     case 'reset':
-      if (confirm('Clear all progress, weights and run logs? This cannot be undone.')) { S = fresh(); save(); closeSheet(); route(); }
+      if (confirm('Clear all progress, weights and run logs? This cannot be undone. Weight hints from an old block are kept.')) { const h = S.hints; S = fresh(); if (h) S.hints = h; save(); closeSheet(); route(); }
       break;
+    case 'clearhints': delete S.hints; save(); openSettings(); rerender(); break;
     case 'install':
       if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; }
       break;
@@ -1027,6 +1061,15 @@ document.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data || !data.ladder) throw new Error('bad');
       S = Object.assign(fresh(), data); save(); closeSheet(); route();
+    }).catch(() => alert('That file doesn’t look like a Ski Prep backup.'));
+  } else if (t.dataset.act === 'importhints' && t.files[0]) {
+    t.files[0].text().then(txt => {
+      const data = JSON.parse(txt);
+      if (!data || !data.weights) throw new Error('bad');
+      const h = hintsFrom(data);
+      if (!Object.keys(h.w).length) { alert('That backup has no weights in it.'); return; }
+      S.hints = h; save(); openSettings(); rerender();
+      savedToast(`${Object.keys(h.w).length} weight hints loaded`);
     }).catch(() => alert('That file doesn’t look like a Ski Prep backup.'));
   } else if (t.dataset.set) {
     const k = t.dataset.set;
