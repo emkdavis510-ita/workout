@@ -1,11 +1,12 @@
 // Bump VERSION whenever you change any file so phones pick up the update.
-const VERSION = 'skiprep-v9';
+const VERSION = 'skiprep-v10';
 const FONT_CACHE = 'skiprep-fonts';
 const ASSETS = [
   './',
   'index.html',
   'styles.css',
   'plan.js',
+  'library.js',
   'app.js',
   'manifest.webmanifest',
   'icons/icon.svg',

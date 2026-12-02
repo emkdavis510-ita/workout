@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
@@ -207,28 +207,65 @@ function openSwap(n, label, orig) {
   const days = daysWith(orig);
   // Default to "every time" unless this day already has its own swap.
   const scope = days.length > 1 && S.swaps[`${n}:${label}`] ? 'day' : 'all';
-  swapCtx = { n, label, orig, scope };
+  const g = (EX[orig] && EX[orig].g) || ['quads'];
+  swapCtx = { n, label, orig, scope, mode: SWAPS[orig] ? 'quick' : 'browse', target: g[0], eq: lastEq };
   drawSwap();
 }
+let lastEq = 'all';
+// The planned dose for a lift slot, e.g. "4 × 8 / side".
+function slotDose(n, label) {
+  const sk = liftSessOf(n);
+  const e = sk && SESS[sk].ex.find(x => x[0] === label);
+  return e ? e[2] : '';
+}
+// A swapped exercise keeps the slot's number of sets but uses its own reps or hold time.
+function doseFor(planned, name, orig) {
+  const sets = (planned.match(/^(\d+)\s*×/) || [])[1];
+  const own = name !== orig && EX[name] && EX[name].dose;
+  return sets && own ? `${sets} × ${own}` : planned;
+}
+function swapOption(nm, chip, chipCls, cur, planned, orig) {
+  const i = EX[nm] || {};
+  return `<li><button class="swapopt ${nm === cur ? 'on' : ''}" data-act="swappick" data-name="${esc(nm)}" aria-pressed="${nm === cur}">
+    <span class="row between"><b>${esc(nm)}</b><span class="chip ${chipCls}">${esc(chip)}</span></span>
+    <span class="tiny muted dose">${esc(doseFor(planned, nm, orig))}${i.eq ? ` · ${EQUIP[i.eq]}` : ''}</span>
+    ${i.m ? `<span class="tg"><b>Targets</b>${esc(i.m)}</span>` : ''}${i.ski ? `<span class="tg sk"><b>On skis</b>${esc(i.ski)}</span>` : ''}
+  </button></li>`;
+}
 function drawSwap() {
-  const { n, label, orig, scope } = swapCtx;
+  const { n, label, orig, scope, mode, target, eq } = swapCtx;
   const cur = resolveEx(n, label, orig);
   const days = daysWith(orig);
-  const opts = [[orig, 'Original'], ...SWAPS[orig]];
-  const pressed = v => `aria-pressed="${scope === v}"`;
+  const planned = slotDose(n, label);
+  const pressed = (k, v) => `aria-pressed="${swapCtx[k] === v}"`;
+  const keepScroll = sheetEl.querySelector('.sheet') ? sheetEl.querySelector('.sheet').scrollTop : 0;
+  let list;
+  if (mode === 'quick' && SWAPS[orig]) {
+    list = `<p class="small muted" style="margin-top:12px">Close matches for <b>${esc(orig)}</b>: same muscles, same job.</p>
+      <ul class="swapl">${[[orig, 'Original'], ...SWAPS[orig]].map(([nm, why]) => swapOption(nm, why, nm === orig ? 'lift' : '', cur, planned, orig)).join('')}</ul>`;
+  } else {
+    const matches = LIB.filter(nm => EX[nm].g.includes(target) && (eq === 'all' || EX[nm].eq === eq))
+      .sort((a, b) => (EX[a].g[0] !== target) - (EX[b].g[0] !== target) || a.localeCompare(b));
+    list = `<p class="tiny muted chiphead">Muscle group</p>
+      <div class="chips">${TARGETS.map(([k, t]) => `<button data-act="swaptarget" data-v="${k}" ${pressed('target', k)}>${t}</button>`).join('')}</div>
+      <p class="tiny muted chiphead">Equipment</p>
+      <div class="chips">${[['all', 'Any'], ...Object.entries(EQUIP)].map(([k, t]) => `<button data-act="swapeq" data-v="${k}" ${pressed('eq', k)}>${t}</button>`).join('')}</div>
+      <p class="small muted" style="margin-top:12px">${matches.length} option${matches.length === 1 ? '' : 's'}. Main target first.</p>
+      <ul class="swapl">${matches.map(nm => swapOption(nm, nm === orig ? 'Original' : EX[nm].g[0] === target ? 'Main target' : 'Also works it', nm === orig ? 'lift' : '', cur, planned, orig)).join('')
+        || '<li class="small muted">Nothing with that equipment. Try “Any”.</li>'}</ul>`;
+  }
   openSheet(`<h2>Swap ${label}</h2>
-    <p class="small muted">Now doing <b>${esc(cur)}</b>. Each option works the same muscles and keeps the same sets and reps.</p>
+    <p class="small muted">Now doing <b>${esc(cur)}</b> · ${esc(doseFor(planned, cur, orig))}. A swap keeps the number of sets and uses the new exercise’s own reps or hold time.</p>
     ${days.length > 1 ? `<div class="q"><p>Apply to</p><div class="seg">
-      <button data-act="swapscope" data-v="day" ${pressed('day')}>Day ${slotOf(n)} only</button>
-      <button data-act="swapscope" data-v="all" ${pressed('all')}>Days ${days.map(d => slotOf(d.n)).sort((a, b) => a - b).join(' & ')}</button></div></div>` : ''}
-    <ul class="swapl">${opts.map(([nm, why]) => {
-      const i = EX[nm] || {};
-      return `<li><button class="swapopt ${nm === cur ? 'on' : ''}" data-act="swappick" data-name="${esc(nm)}" aria-pressed="${nm === cur}">
-        <span class="row between"><b>${esc(nm)}</b><span class="chip ${nm === orig ? 'lift' : ''}">${esc(why)}</span></span>
-        ${i.m ? `<span class="tg"><b>Targets</b>${esc(i.m)}</span>` : ''}${i.ski ? `<span class="tg sk"><b>On skis</b>${esc(i.ski)}</span>` : ''}
-      </button></li>`;
-    }).join('')}</ul>
-    <button class="btn block" style="margin-top:12px" data-act="sheetclose">Cancel</button>`);
+      <button data-act="swapscope" data-v="day" ${pressed('scope', 'day')}>Day ${slotOf(n)} only</button>
+      <button data-act="swapscope" data-v="all" ${pressed('scope', 'all')}>Days ${days.map(d => slotOf(d.n)).sort((a, b) => a - b).join(' & ')}</button></div></div>` : ''}
+    ${SWAPS[orig] ? `<div class="seg" style="margin-top:12px">
+      <button data-act="swapmode" data-v="quick" ${pressed('mode', 'quick')}>Quick picks</button>
+      <button data-act="swapmode" data-v="browse" ${pressed('mode', 'browse')}>By muscle</button></div>` : ''}
+    ${list}
+    ${cur !== orig ? `<button class="btn block" style="margin-top:12px" data-act="swappick" data-name="${esc(orig)}">Back to ${esc(orig)}</button>` : ''}
+    <button class="btn block" style="margin-top:8px" data-act="sheetclose">Cancel</button>`);
+  if (keepScroll) sheetEl.querySelector('.sheet').scrollTop = keepScroll;
 }
 function pickSwap(name) {
   const { n, label, orig, scope } = swapCtx;
@@ -479,11 +516,11 @@ function liftBody(n, sk) {
       }
       const moved = baseGroup(label) !== G.k || (G.k !== 'Fin' && shown !== label);
       const notes = [swapped ? `Swapped from ${esc(orig)}` : '', moved ? `Moved from ${label}` : ''].filter(Boolean).join(' · ');
-      if (SWAPS[orig]) {
+      if (SWAPS[orig] || (EX[orig] && EX[orig].g)) {
         extra += `<div class="swaprow"><span class="tiny muted">${notes}</span>
           <button class="swapbtn" data-act="swap" data-day="${n}" data-label="${label}" data-orig="${esc(orig)}" aria-label="Swap ${esc(name)}">⇄ Swap</button></div>`;
       } else if (notes) extra += `<div class="swaprow"><span class="tiny muted">${notes}</span></div>`;
-      html += exRow(name, dose, cue, shown, extra);
+      html += exRow(name, doseFor(dose, name, orig), cue, shown, extra);
     }
     html += `</ul><div class="rounds" role="group" aria-label="${G.k} rounds">`;
     for (let i = 0; i < G.sets; i++) {
@@ -943,6 +980,9 @@ document.addEventListener('click', e => {
     case 'dayorderreset': delete S.order; daySwapFrom = null; save(); closeSheet(); rerender(); savedToast('Original order'); break;
     case 'swap': openSwap(+t.dataset.day, t.dataset.label, t.dataset.orig); break;
     case 'swapscope': swapCtx.scope = t.dataset.v; drawSwap(); break;
+    case 'swapmode': swapCtx.mode = t.dataset.v; drawSwap(); break;
+    case 'swaptarget': swapCtx.target = t.dataset.v; drawSwap(); break;
+    case 'swapeq': swapCtx.eq = lastEq = t.dataset.v; drawSwap(); break;
     case 'swappick': pickSwap(t.dataset.name); break;
     case 'ci': checkin[t.dataset.k] = t.dataset.v === 'true'; drawCheckin(); break;
     case 'cisave': saveCheckin(); break;
