@@ -27,7 +27,7 @@ function load() {
   return fresh();
 }
 let S = load();
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 
 /* Two copies of your progress: localStorage (instant) and IndexedDB (written as a committed
    transaction, so it survives the app being closed straight after a tap). On launch the
@@ -752,7 +752,12 @@ function route() {
   } else if (tab === 'plan') html = renderPlan();
   else if (tab === 'ladder') html = renderLadder();
   else if (tab === 'guide') html = renderGuide();
-  else { tab = 'today'; html = renderToday(); }
+  else if (tab === 'fuel') {
+    const d = h.split('/')[1];
+    html = renderFuel(d && /^\d{4}-\d{2}-\d{2}$/.test(d) && S.fuel && fuelDates().includes(d) ? d : null);
+  } else if (tab === 'grocery') { html = S.fuel ? renderGrocery() : renderFuel(); tab = 'fuel'; }
+  else if (tab === 'fueltips') { html = renderFuelTips(); tab = 'fuel'; }
+  else { tab = 'today'; html = renderToday() + fuelTodayCard(); }
   view.innerHTML = html;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
 }
